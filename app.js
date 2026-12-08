@@ -263,19 +263,19 @@ class FirebaseManager {
           };
         });
       } else {
-        // Sync definition properties for existing default posts without overwriting status
+        // The database is the source of truth for existing posts: only fill in fields that are
+        // MISSING there (old posts). Never overwrite a value that exists, otherwise an edit made
+        // in the app is reverted to the DEFAULT_POSTS value the next time any device opens it.
+        const SYNC_FIELDS = ['days', 'alertTimeDiurno', 'alertTimeNoturno', 'name', 'category', 'escalaType', 'hibridoSchedule'];
         DEFAULT_POSTS.forEach(defPost => {
-          if (existingData[defPost.id]) {
-            updates[`${defPost.id}/days`] = defPost.days;
-            updates[`${defPost.id}/alertTimeDiurno`] = defPost.alertTimeDiurno;
-            updates[`${defPost.id}/alertTimeNoturno`] = defPost.alertTimeNoturno;
-            updates[`${defPost.id}/name`] = defPost.name;
-            updates[`${defPost.id}/category`] = defPost.category;
-            updates[`${defPost.id}/escalaType`] = defPost.escalaType;
-            if (defPost.hibridoSchedule) {
-              updates[`${defPost.id}/hibridoSchedule`] = defPost.hibridoSchedule;
+          const existing = existingData[defPost.id];
+          if (!existing) return;
+          SYNC_FIELDS.forEach(field => {
+            const missing = existing[field] === undefined || existing[field] === null;
+            if (missing && defPost[field] !== undefined) {
+              updates[`${defPost.id}/${field}`] = defPost[field];
             }
-          }
+          });
         });
       }
 
@@ -353,11 +353,12 @@ class FirebaseManager {
   // Add new post
   async addPost(post) {
     if (!this.postsRef) return;
+    // Defaults first, then the post: a new post has no status yet, an edited one keeps its own
     await this.postsRef.child(post.id).set({
-      ...post,
       status: 'none',
       lastUpdate: null,
-      lastShiftReset: null
+      lastShiftReset: null,
+      ...post
     });
   }
 
