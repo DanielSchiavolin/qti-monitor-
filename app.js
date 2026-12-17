@@ -1371,9 +1371,11 @@ class QTIApp {
 
     // Preserve existing status and update timestamps if editing
     const existingPost = isEdit ? this.posts[id] : null;
-    const status = existingPost ? existingPost.status : 'none';
-    const lastUpdate = existingPost ? existingPost.lastUpdate : null;
-    const lastShiftReset = existingPost ? existingPost.lastShiftReset : null;
+    // Firebase rejects undefined values (set() throws), and the reset deletes lastUpdate,
+    // so a missing field must become null or every edit of such a post fails
+    const status = (existingPost && existingPost.status) || 'none';
+    const lastUpdate = (existingPost && existingPost.lastUpdate) || null;
+    const lastShiftReset = (existingPost && existingPost.lastShiftReset) || null;
 
     const post = { 
       id, name, category: finalCategory, type: '', 
